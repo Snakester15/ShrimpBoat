@@ -5,6 +5,18 @@ import csv
 import io
 import json
 import os
+from typing import Any, Dict, Optional
+import traceback
+
+#import settings?
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(BASE_DIR, "config.json"), "r") as f:
+    config = json.load(f)
+
+TOKEN = config["token"]
+PREFIX = config.get("prefix", "^")
+DB_FILE = os.path.join(BASE_DIR, config.get("db_file", "krillion_db.json"))
+ERROR_DM_IDS = [int(uid) for uid in config.get("error_dm_ids", [])]
 
 # Set up intents
 intents = discord.Intents.default()
@@ -12,11 +24,10 @@ intents.message_content = True
 intents.reactions = True
 
 # Disable the default help command
-bot = commands.Bot(command_prefix='^', intents=intents, help_command=None)
+bot = commands.Bot(command_prefix=PREFIX, intents=intents, help_command=None)
 
 # --- BOT CONFIGURATION ---
-BOT_VERSION = "1.3.1"
-DB_FILE = "krillion_db.json"
+BOT_VERSION = "1.3.2"
 
 EMOJIS = {
     "🌟": "One in a Krillion",
@@ -31,7 +42,7 @@ EMOJIS = {
 
 
 # --- DATABASE HANDLING ---
-def load_db():
+def load_db() -> Dict[str, Any]:
     if os.path.exists(DB_FILE):
         with open(DB_FILE, "r") as f:
             return json.load(f)
@@ -49,7 +60,7 @@ needs_version_warning = False
 # Helper function to get the current state of ranks and titles
 def get_leaderboard_state():
     ranks = {}
-    over_thinker_id = None
+    over_thinker_id = None  
     slowest_captain_id = None
     
     max_clever = 0
@@ -218,7 +229,8 @@ def get_player_ranks(target_uid):
 @bot.event
 async def on_ready():
     global needs_version_warning
-    print(f'Logged in as {bot.user.name} - Version {BOT_VERSION}')
+    if bot.user is not None:
+        print(f'Logged in as {bot.user.name} - Version {BOT_VERSION}')
     
     # Check DB version against Bot version
     db_version = db.get("_metadata", {}).get("version", "1.0.0")
@@ -252,6 +264,16 @@ async def on_message(message):
             user_id = str(message.author.id) # Cast to string for JSON compatibility
             user_name = message.author.display_name # Uses Server Nickname automatically
 
+            #check for duplicates
+            if user_id in db and game_num in db[user_id]["scores"]:
+                await message.add_reaction("🤨")
+                await message.reply(
+                    f"*Squints at the ledger.* Hold on a second... this fish smells awfully familiar. "
+                    f"You already logged Krillion #{game_num} today—tryin' to pad your stats while the captain's back is turned?"
+                )
+                await bot.process_commands(message)
+                return
+            
             # Keep your existing state logic for the titles
             old_state = get_leaderboard_state()
             old_over_thinker = old_state["over_thinker_id"]
@@ -291,7 +313,7 @@ async def on_message(message):
             await message.add_reaction("🎣")
             
             # Only check for movement if they had previous scores on the board
-            if old_t_rank is not None and old_a_rank is not None:
+            if old_t_rank is not None and old_a_rank is not None and new_t_rank is not None and new_a_rank is not None:
                 # Moved up in Total or Average
                 if new_t_rank < old_t_rank or new_a_rank < old_a_rank: 
                     await message.add_reaction("✅")
@@ -306,12 +328,14 @@ async def on_message(message):
 
 @bot.event
 async def on_raw_reaction_add(payload):
-    if payload.user_id == bot.user.id:
+    if bot.user is None or payload.user_id == bot.user.id:
         return
 
     if str(payload.emoji) == "🎣":
         channel = bot.get_channel(payload.channel_id)
         try:
+            if not isinstance(channel, discord.abc.Messageable):
+                return
             message = await channel.fetch_message(payload.message_id)
         except discord.NotFound:
             return
@@ -338,7 +362,7 @@ async def custom_help(ctx):
     msg += "`^leaderboard` - Inspect the ship's manifest. Shows the crew rankings sorted by total weight (Total Score) so we know who's earning their keep.\n"
     msg += "`^deeperboard` - Look at the deep-sea records. Shows the crew rankings sorted by who survived the single deepest dive (Highest Single Score).\n"
     msg += "`^manifest` - See where you belong on my boat. This divides the crew up by their most common catch, separating the true Leviathan Hunters from the Minnow Scoopers.\n"
-    msg += "*\n(Tip: Add an 'h' after any of these to drop the manifest right on the poop deck instead of me sliding it under your cabin door!)*\n"
+    msg += "\n*(Tip: Add an 'h' after any of these to drop the manifest right on the poop deck instead of me sliding it under your cabin door!)*\n"
     
     msg += "\n🧭 **Navigator Commands** 🧭️\n"
     msg += "`^export` - Pack the entire ship's ledger into a CSV crate so you can haul it ashore to Excel.\n"
@@ -353,7 +377,7 @@ async def custom_help(ctx):
         await ctx.send("I tried to send you the commands, but your DMs are closed!")
 
 @bot.command(name="mycatch")
-async def mycatch(ctx, location: str = None):
+async def mycatch(ctx, location: Optional[str] = None):
     user_id = str(ctx.author.id)
     if user_id in db and db[user_id]["scores"]:
         games = len(db[user_id]["scores"])
@@ -385,7 +409,7 @@ async def mycatch(ctx, location: str = None):
         await ctx.send("I don't have any Krillion scores recorded for you yet!")
 
 @bot.command(name="leaderboard")
-async def leaderboard(ctx, location: str = None):
+async def leaderboard(ctx, location: Optional[str] = None):
     lb_text = build_leaderboard_text()
     
     # Check if the user added 'h'
@@ -399,7 +423,7 @@ async def leaderboard(ctx, location: str = None):
             await ctx.send("Your cabin door is locked tight, swab! I can't hand you the ledger. Unbolt your door (enable server DMs), or toss an 'h' on the end of that command and I'll dump the manifest right here on the deck.")
 
 @bot.command(name="deeperboard")
-async def deeperboard(ctx, location: str = None):
+async def deeperboard(ctx, location: Optional[str] = None):
     # Pass "deepest" to trigger the single-round sorting
     lb_text = build_leaderboard_text("deepest")
     
@@ -413,7 +437,7 @@ async def deeperboard(ctx, location: str = None):
             await ctx.send("Your cabin door is locked tight, swab! I can't hand you the ledger. Unbolt your door (enable server DMs), or toss an 'h' on the end of that command and I'll dump the manifest right here on the deck.")
 
 @bot.command(name="manifest")
-async def manifest(ctx, location: str = None):
+async def manifest(ctx, location: Optional[str] = None):
     """Sorts the crew into categories based on their most caught emoji."""
     if len(db) <= 1:
         await ctx.send("The deck is empty! No scores recorded yet.")
@@ -539,10 +563,45 @@ async def scuttletheship(ctx):
     save_db()
     await ctx.send("⚠️ The database has been completely wiped.")
 
+async def send_error_dm(source: str, tb_text: str) -> None:
+    if bot.is_closed() or not ERROR_DM_IDS:
+        return
+
+    # Keep the end of the traceback so the DM stays under Discord's 2000-character limit
+    if len(tb_text) > 1500:
+        tb_text = "...\n" + tb_text[-1500:]
+
+    msg = (
+        f"🚨 **Mayday, Cap'n!** Something snapped in the rigging ({source}):\n"
+        f"```py\n{tb_text}\n```"
+    )
+
+    for uid in ERROR_DM_IDS:
+        try:
+            user = bot.get_user(uid) or await bot.fetch_user(uid)
+            await user.send(msg)
+        except Exception as dm_err:
+            print(f"Failed to send error DM to {uid}: {dm_err}")
+
 @bot.event
 async def on_command_error(ctx, error):
+    if isinstance(error, commands.CommandNotFound):
+        return
     if isinstance(error, commands.MissingPermissions):
         await ctx.send("❌ You do not have the required permissions to use this command.")
+        return
+    if isinstance(error, commands.BadArgument):
+        await ctx.send("❌ That argument don't look right, swab! Check `^help` and try again.")
+        return
 
-# Replace 'YOUR_BOT_TOKEN_HERE' with your actual bot token
-bot.run('MTU2MTg3NTQ4MTA5NDI2MjgwNA.G78MYu.8Y8z_9ZUfR3QsWu3D58yG2D9nxFKpV-lRVuolk')
+    actual_error = error.original if isinstance(error, commands.CommandInvokeError) else error
+    tb_text = "".join(traceback.format_exception(type(actual_error), actual_error, actual_error.__traceback__))
+    print(f"Command error in {ctx.command}:\n{tb_text}")
+    await send_error_dm(f"Command: {ctx.command}", tb_text)
+
+@bot.event
+async def on_error(event, *args, **kwargs):
+    tb_text = traceback.format_exc()
+    print(f"Event error in {event}:\n{tb_text}")
+    await send_error_dm(f"Event: {event}", tb_text)
+bot.run(TOKEN)
