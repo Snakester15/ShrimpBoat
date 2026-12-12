@@ -1,0 +1,5 @@
+venv/
+.env
+krillion_db.json
+*.log
+__pycache__/
