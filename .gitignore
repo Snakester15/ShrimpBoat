@@ -1,0 +1,10 @@
+# Python virtual environment
+venv/
+
+# Bot secrets and live database
+config.json
+krillion_db.json
+
+# Python cache files
+__pycache__/
+*.py[cod]
