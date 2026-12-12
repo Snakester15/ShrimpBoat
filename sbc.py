@@ -8,15 +8,16 @@ import os
 from typing import Any, Dict, Optional
 import traceback
 
-#import settings?
+#import settings
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(BASE_DIR, "config.json"), "r") as f:
     config = json.load(f)
-
+#settings loaded from config.json
 TOKEN = config["token"]
 PREFIX = config.get("prefix", "^")
 DB_FILE = os.path.join(BASE_DIR, config.get("db_file", "krillion_db.json"))
 ERROR_DM_IDS = [int(uid) for uid in config.get("error_dm_ids", [])]
+ADMIN_IDS = [int(uid) for uid in config.get("admin_ids", [])]
 
 # Set up intents
 intents = discord.Intents.default()
@@ -27,7 +28,7 @@ intents.reactions = True
 bot = commands.Bot(command_prefix=PREFIX, intents=intents, help_command=None)
 
 # --- BOT CONFIGURATION ---
-BOT_VERSION = "1.3.2"
+BOT_VERSION = "1.3.3"
 
 EMOJIS = {
     "🌟": "One in a Krillion",
@@ -352,24 +353,25 @@ async def on_raw_reaction_add(payload):
 
 @bot.command(name="help")
 async def custom_help(ctx):
-    
+
     msg = "Listen up, swab. I'm the captain of this here Krillion trawler, and my job is to weigh your daily haul. "
     msg += "You toss your game scores on deck, and I tally the totals. I track your overall score, your single best day on the "
     msg += "water, and I count every piece of bycatch—every squid, plankton, and weird glowing fish you drag up—to figure "
     msg += "out who's a master angler and who's just over-thinking the chum. Now get to work, here are your commands:\n\n"
     msg += "🦐 **Crew Commands** 🦐\n"
-    msg += "`^mycatch` - Pull up your personal fishing log. Shows your total dives, high score, and a breakdown of every critter you've hauled aboard.\n"
-    msg += "`^leaderboard` - Inspect the ship's manifest. Shows the crew rankings sorted by total weight (Total Score) so we know who's earning their keep.\n"
-    msg += "`^deeperboard` - Look at the deep-sea records. Shows the crew rankings sorted by who survived the single deepest dive (Highest Single Score).\n"
-    msg += "`^manifest` - See where you belong on my boat. This divides the crew up by their most common catch, separating the true Leviathan Hunters from the Minnow Scoopers.\n"
+    msg += f"`{PREFIX}mycatch` - Pull up your personal fishing log. Shows your total dives, high score, and a breakdown of every critter you've hauled aboard.\n"
+    msg += f"`{PREFIX}leaderboard` - Inspect the ship's manifest. Shows the crew rankings sorted by total weight (Total Score) so we know who's earning their keep.\n"
+    msg += f"`{PREFIX}deeperboard` - Look at the deep-sea records. Shows the crew rankings sorted by who survived the single deepest dive (Highest Single Score).\n"
+    msg += f"`{PREFIX}manifest` - See where you belong on my boat. This divides the crew up by their most common catch, separating the true Leviathan Hunters from the Minnow Scoopers.\n"
     msg += "\n*(Tip: Add an 'h' after any of these to drop the manifest right on the poop deck instead of me sliding it under your cabin door!)*\n"
-    
+
     msg += "\n🧭 **Navigator Commands** 🧭️\n"
-    msg += "`^export` - Pack the entire ship's ledger into a CSV crate so you can haul it ashore to Excel.\n"
-    msg += "`^recount [number]` - Sweep the deck for missed catches. Scans the last [number] of messages in case I was asleep at the wheel.\n"
-    msg += "`^scuttletheship` - Scuttle the ship and toss the ledger overboard. Wipes all data permanently. Do not touch unless you mean it.\n"
+    msg += f"`{PREFIX}export` - Pack the entire ship's ledger into a CSV crate so you can haul it ashore to Excel.\n"
+    msg += f"`{PREFIX}recount [number]` - Sweep the deck for missed catches. Scans the last [number] of messages in case I was asleep at the wheel.\n"
+    msg += f"`{PREFIX}scuttletheship` - Scuttle the ship and toss the ledger overboard. Wipes all data permanently. Do not touch unless you mean it.\n"
+    msg += f"`{PREFIX}version` - Displays the current hull build and recent patch notes from the dry dock.\n"
     msg += "\nAlso, when you toss your catch on deck, I'll hook it with a 🎣 so you know I ain't sleeping at the wheel. If your haul is heavy enough to actually bump you up the ship's ranks, I'll stamp it with a ✅. Means you're earning your keep and doing the captain proud."
-    
+
     try:
         await ctx.author.send(msg)
         await ctx.message.add_reaction("📬")
@@ -404,7 +406,7 @@ async def mycatch(ctx, location: Optional[str] = None):
                 await ctx.author.send(msg)
                 await ctx.message.add_reaction("📬")
             except discord.Forbidden:
-                await ctx.send("Your DMs are closed! Please enable DMs from server members, or type `^mycatch h` to post it here.")
+                await ctx.send("Your DMs are closed! Please enable DMs from server members, or type `{PREFIX}mycatch h` to post it here.")
     else:
         await ctx.send("I don't have any Krillion scores recorded for you yet!")
 
@@ -497,11 +499,28 @@ async def manifest(ctx, location: Optional[str] = None):
             if ctx.guild:
                 await ctx.message.add_reaction("📬")
         except discord.Forbidden:
-            await ctx.send("Cabin door's locked! Enable DMs or type `^manifest h` to nail it to the mainmast here.")
-# ================= ADMIN COMMANDS =================
+            await ctx.send("Cabin door's locked! Enable DMs or type `{PREFIX}manifest h` to nail it to the mainmast here.")
 
+# ================= ADMIN COMMANDS =================
+def is_bot_admin():
+    async def predicate(ctx: commands.Context) -> bool:
+        if ctx.author.id in ADMIN_IDS:
+            return True
+        if isinstance(ctx.author, discord.Member) and ctx.author.guild_permissions.administrator:
+            return True
+        return False
+    return commands.check(predicate)
+
+@bot.command(name="version")
+@is_bot_admin()
+async def bot_version(ctx):
+    db_ver = db.get("_metadata", {}).get("version", "unknown")
+    await ctx.send(
+        f"⚓ **Ship's Hull Stamp:** Running **Shrimp Boat Captain v{BOT_VERSION}** "
+        f"(Ledger v{db_ver}). All hands on deck!"
+    )
 @bot.command(name="export")
-@commands.has_permissions(administrator=True)
+@is_bot_admin()
 async def export_db(ctx):
     output = io.StringIO()
     writer = csv.writer(output)
@@ -527,7 +546,7 @@ async def export_db(ctx):
     await ctx.send("📊 Here is the database export:", file=file)
 
 @bot.command(name="recount")
-@commands.has_permissions(administrator=True)
+@is_bot_admin()
 async def recount(ctx, limit: int = 500):
     await ctx.send(f"Scanning the last {limit} messages for missed Krillion scores...")
     count = 0
@@ -556,7 +575,7 @@ async def recount(ctx, limit: int = 500):
     await ctx.send(f"✅ Rescan complete! Added {count} missing scores.")
 
 @bot.command(name="scuttletheship")
-@commands.has_permissions(administrator=True)
+@is_bot_admin()
 async def scuttletheship(ctx):
     db.clear()
     db["_metadata"] = {"version": BOT_VERSION}
@@ -587,11 +606,11 @@ async def send_error_dm(source: str, tb_text: str) -> None:
 async def on_command_error(ctx, error):
     if isinstance(error, commands.CommandNotFound):
         return
-    if isinstance(error, commands.MissingPermissions):
+    if isinstance(error, commands.CheckFailure):
         await ctx.send("❌ You do not have the required permissions to use this command.")
         return
     if isinstance(error, commands.BadArgument):
-        await ctx.send("❌ That argument don't look right, swab! Check `^help` and try again.")
+        await ctx.send("❌ That argument don't look right, swab! Check `{PREFIX}help` and try again.")
         return
 
     actual_error = error.original if isinstance(error, commands.CommandInvokeError) else error
