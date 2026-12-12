@@ -406,7 +406,7 @@ async def mycatch(ctx, location: Optional[str] = None):
                 await ctx.author.send(msg)
                 await ctx.message.add_reaction("📬")
             except discord.Forbidden:
-                await ctx.send("Your DMs are closed! Please enable DMs from server members, or type `{PREFIX}mycatch h` to post it here.")
+                await ctx.send(f"Your DMs are closed! Please enable DMs from server members, or type `{PREFIX}mycatch h` to post it here.")
     else:
         await ctx.send("I don't have any Krillion scores recorded for you yet!")
 
@@ -499,7 +499,7 @@ async def manifest(ctx, location: Optional[str] = None):
             if ctx.guild:
                 await ctx.message.add_reaction("📬")
         except discord.Forbidden:
-            await ctx.send("Cabin door's locked! Enable DMs or type `{PREFIX}manifest h` to nail it to the mainmast here.")
+            await ctx.send(f"Cabin door's locked! Enable DMs or type `{PREFIX}manifest h` to nail it to the mainmast here.")
 
 # ================= ADMIN COMMANDS =================
 def is_bot_admin():
@@ -610,7 +610,7 @@ async def on_command_error(ctx, error):
         await ctx.send("❌ You do not have the required permissions to use this command.")
         return
     if isinstance(error, commands.BadArgument):
-        await ctx.send("❌ That argument don't look right, swab! Check `{PREFIX}help` and try again.")
+        await ctx.send(f"❌ That argument don't look right, swab! Check `{PREFIX}help` and try again.")
         return
 
     actual_error = error.original if isinstance(error, commands.CommandInvokeError) else error
