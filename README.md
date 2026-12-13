@@ -11,7 +11,6 @@ I also had no idea how GitHub works, but it seemed like a convenient way to push
 
 
 ## Installation Guide (Alpine Linux + OpenRC) ##
-
 *These are the steps for installing the bot on an Alpine Linux container running on a Proxmox server. These instructions may or may not work on other setups. OpenRC is used to run the bot as a service and on reboot. This also makes it easier to run multiple discord bot or other services on a single container.*
 
 ---
@@ -104,13 +103,11 @@ For multiple admins seperate them by commas.
 
 ## Settings / Commands
 
----
-
 ### Public Commands (available to everyone)
 *(Located in sbc.py on lines 355–502.)*
 
 
-For commands marked with [h], the bot sends the response in a DM by default to keep channels tidy. Adding h after the command (for example, ^leaderboard h) posts the output publicly in the current channel instead.
+For commands marked with `h` (here), the bot sends the response in a DM by default to keep channels tidy. Adding h after the command (for example, ^leaderboard h) posts the output publicly in the current channel instead.
 
 * `^help` (line 355)
 Sends you a DM listing all available commands and a summary of how scoring works. Replied in the channel if your DMs are closed.
@@ -176,7 +173,7 @@ List of Discord User IDs that receive a DM containing the Python error traceback
 List of Discord User IDs granted access to all bot admin commands (version, export, recount, scuttletheship), even in DMs or without a Discord server Administrator role.
 
 Example config.json (starting at line 1):
-JSON
+```json
 {
     "token": "yMTIzNDU2Nzg5MDEyMzQ1Njc4.example.discord-bot-token",
     "prefix": "^",
@@ -184,4 +181,5 @@ JSON
     "error_dm_ids": [123456789012345678],
     "admin_ids": [123456789012345678, 987654321098765432]
 }
+```
 (Note: After editing config.json, restart the bot with rc-service sbcbot restart so the new settings take effect.)
