@@ -28,7 +28,12 @@ intents.reactions = True
 bot = commands.Bot(command_prefix=PREFIX, intents=intents, help_command=None)
 
 # --- BOT CONFIGURATION ---
-BOT_VERSION = "1.3.3"
+VERSION_FILE = os.path.join(BASE_DIR, "VERSION")
+if os.path.exists(VERSION_FILE):
+    with open(VERSION_FILE, "r") as f:
+        BOT_VERSION = f.read().strip()
+else:
+    BOT_VERSION = "0.0.0"
 
 EMOJIS = {
     "🌟": "One in a Krillion",
