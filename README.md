@@ -4,7 +4,7 @@ Bot for keeping track of [krillion.io](https://krillion.io) scores for me and my
 
 I also had no idea how GitHub works, but it seemed like a convenient way to push updates to my server.
 
-> *"I do these things not because they are easy, but because I thought they were going to be easy."*
+> *"I do things not because they are easy, but because I thought they were going to be easy."*
 
 ---
 
