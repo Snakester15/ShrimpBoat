@@ -1,6 +1,6 @@
 # 🦐 Shrimp Boat Captain (`sbcbot`)
 
-Bot for keeping track of [krillion.io](https://krillion.io) scores for me and my friends. I know some coding, but 99.9% is done with AI.
+Bot for keeping track of [krillion.io](https://krillion.io) scores for me and my friends. I know some coding, but 99.9% is done with various flavors of Gemini AI and the i just review and tweak things.
 
 I also had no idea how GitHub works, but it seemed like a convenient way to push updates to my server.
 
